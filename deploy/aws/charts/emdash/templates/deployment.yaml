@@ -35,6 +35,10 @@ spec:
               value: {{ .Values.aws.region | quote }}
             - name: S3_ENDPOINT
               value: {{ include "emdash.s3endpoint" . | quote }}
+            {{- if .Values.siteUrl }}
+            - name: EMDASH_SITE_URL   # WebAuthn siteUrl/rpId — see values.yaml
+              value: {{ .Values.siteUrl | quote }}
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ include "emdash.name" . }}   # DATABASE_URL + EMDASH_ENCRYPTION_KEY

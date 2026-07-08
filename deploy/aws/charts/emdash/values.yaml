@@ -5,8 +5,14 @@ replicaCount: 1
 
 image:
   repository: ""            # <ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com/emdash
-  tag: sandbox
+  tag: v3
   pullPolicy: IfNotPresent
+
+# Canonical public URL (https). emdash uses it as the WebAuthn siteUrl / rpId —
+# REQUIRED for admin passkey login to work behind a TLS-terminating proxy
+# (Cloudflare), otherwise it derives http:// from the request and rejects the
+# passkey origin. e.g. https://emdash.myscalablesite.com
+siteUrl: ""
 
 serviceAccount:
   # IRSA role that grants S3 access — from `terraform output app_role_arn`
