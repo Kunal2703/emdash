@@ -159,3 +159,31 @@ resource "aws_eks_access_policy_association" "bastion_admin" {
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
   access_scope { type = "cluster" }
 }
+
+# Grant human console/CLI admins (e.g. the `kunal` IAM user) cluster-admin so
+# they can view resources in the EKS console and run kubectl.
+resource "aws_eks_access_entry" "console_admins" {
+  for_each      = toset(var.console_admin_principal_arns)
+  cluster_name  = module.eks.cluster_name
+  principal_arn = each.value
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "console_admins" {
+  for_each      = toset(var.console_admin_principal_arns)
+  cluster_name  = module.eks.cluster_name
+  principal_arn = each.value
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  access_scope { type = "cluster" }
+  depends_on = [aws_eks_access_entry.console_admins]
+}
+
+# Allow the bastion to reach the EKS API (private endpoint) for kubectl/helm.
+resource "aws_vpc_security_group_ingress_rule" "bastion_to_cluster_api" {
+  security_group_id            = module.eks.cluster_security_group_id
+  referenced_security_group_id = module.bastion.security_group_id
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+  description                  = "kubectl/helm from bastion to EKS API"
+}

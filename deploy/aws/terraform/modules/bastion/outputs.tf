@@ -17,3 +17,7 @@ output "iam_role_arn" {
 output "ssm_command" {
   value = "aws ssm start-session --region ${var.region} --target ${aws_instance.bastion.id}"
 }
+
+output "security_group_id" {
+  value = aws_security_group.bastion.id
+}

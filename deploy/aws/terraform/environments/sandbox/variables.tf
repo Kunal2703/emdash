@@ -9,6 +9,12 @@ variable "aws_account_id" {
   description = "Guardrail — the only account emdash infra may be created in."
 }
 
+variable "console_admin_principal_arns" {
+  type        = list(string)
+  default     = ["arn:aws:iam::459893259786:user/kunal"]
+  description = "IAM principals granted EKS cluster-admin (so they can view/manage the cluster in the AWS console + kubectl)."
+}
+
 variable "project" {
   type    = string
   default = "emdash"
