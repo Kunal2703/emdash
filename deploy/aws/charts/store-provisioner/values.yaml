@@ -1,0 +1,28 @@
+image:
+  repository: ""     # <ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com/emdash-provisioner
+  tag: v1
+  pullPolicy: IfNotPresent
+serviceAccount:
+  roleArn: ""        # terraform output provisioner_role_arn (IRSA)
+aws:
+  region: eu-north-1
+config:
+  rdsSecretName: ""  # terraform output db master secret name
+  s3Bucket: ""       # terraform output media_bucket
+  appRoleArn: ""     # terraform output app_role_arn (stores' S3 role)
+  emdashImage: ""    # <ECR>/emdash:v3
+  hostSuffix: emdash.myscalablesite.com
+  registryDbName: provisioner   # registry DB name on the shared RDS; provisioner creates it on startup via the master secret
+  emdashCertArn: ""   # ACM *.emdash.myscalablesite.com ARN, threaded into each store ingress for HTTPS
+ingress:
+  enabled: true
+  className: alb
+  group: emdash-stores
+  host: provisioner.emdash.myscalablesite.com
+  certificateArn: ""
+service:
+  port: 80
+  targetPort: 8080
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { cpu: 500m, memory: 512Mi }

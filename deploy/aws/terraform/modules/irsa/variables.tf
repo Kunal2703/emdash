@@ -13,6 +13,12 @@ variable "oidc_provider" {
 variable "namespace" { type = string }
 variable "service_account" { type = string }
 
+variable "subject_condition_test" {
+  type        = string
+  default     = "StringEquals"
+  description = "IAM condition operator for the OIDC sub match (StringEquals, or StringLike for a wildcard namespace)."
+}
+
 variable "attach_inline_policy" {
   type        = bool
   default     = false

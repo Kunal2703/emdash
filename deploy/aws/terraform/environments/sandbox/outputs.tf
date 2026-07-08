@@ -22,6 +22,8 @@ output "app_role_arn" {
   value = module.irsa_app.role_arn
 }
 
+output "store_app_role_arn" { value = module.irsa_store_app.role_arn }
+
 output "external_secrets_role_arn" {
   value = module.irsa_external_secrets.role_arn
 }
@@ -50,3 +52,8 @@ output "bastion_ssm_command" {
   description = "Connect from a machine with the SSM plugin, or use the EC2 console Session Manager tab"
   value       = module.bastion.ssm_command
 }
+
+output "acm_certificate_arn" { value = module.acm.certificate_arn }
+output "acm_validation_records" { value = module.acm.validation_records }
+output "provisioner_role_arn" { value = module.irsa_provisioner.role_arn }
+output "db_master_secret_name" { value = module.database.master_secret_name }

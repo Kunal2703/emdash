@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sp.name" . }}
+  labels:
+    {{- include "sp.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "sp.selectorLabels" . | nindent 4 }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP

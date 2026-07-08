@@ -1,0 +1,13 @@
+# Docker build context is the repo ROOT (see store-provisioner/build.sh).
+# Keep the context small and free of local secrets/state.
+.git
+.superpowers
+docs
+.playwright-mcp
+**/node_modules
+store-provisioner/test
+**/.terraform
+**/*.tfstate
+**/*.tfstate.*
+**/tfplan*
+**/terraform.tfvars

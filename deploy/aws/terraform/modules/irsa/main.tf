@@ -12,7 +12,7 @@ data "aws_iam_policy_document" "assume" {
     }
 
     condition {
-      test     = "StringEquals"
+      test     = var.subject_condition_test
       variable = "${var.oidc_provider}:sub"
       values   = ["system:serviceaccount:${var.namespace}:${var.service_account}"]
     }

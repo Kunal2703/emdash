@@ -52,3 +52,21 @@ resource "aws_db_instance" "this" {
 
   tags = var.tags
 }
+
+# Master DB credentials for the store-provisioner (shape: readMasterDbCreds()).
+resource "aws_secretsmanager_secret" "master" {
+  name                    = "${var.name}-db-master"
+  recovery_window_in_days = 0 # sandbox: purge on destroy so the name is reusable
+  tags                    = var.tags
+}
+
+resource "aws_secretsmanager_secret_version" "master" {
+  secret_id = aws_secretsmanager_secret.master.id
+  secret_string = jsonencode({
+    username = var.db_username
+    password = random_password.db.result
+    host     = aws_db_instance.this.address
+    port     = 5432
+    dbname   = "postgres"
+  })
+}

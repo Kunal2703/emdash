@@ -1,0 +1,31 @@
+<!-- store-provisioner/public/index.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>emdash · Store Provisioner</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header><h1>emdash Store Provisioner</h1><p>sandbox · eu-north-1</p></header>
+  <main>
+    <section class="card">
+      <h2>Create a store</h2>
+      <form id="create-form">
+        <input id="store-name" placeholder="Store name (e.g. Kunal Demo)" autocomplete="off" required />
+        <button type="submit">Provision</button>
+      </form>
+      <div id="progress" hidden>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <ul id="steps"></ul>
+        <a id="store-link" href="#" target="_blank" hidden></a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Stores</h2>
+      <table id="stores"><thead><tr><th>Name</th><th>Slug</th><th>Status</th><th>URL</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

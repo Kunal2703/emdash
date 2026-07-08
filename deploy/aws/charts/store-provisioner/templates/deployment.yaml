@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sp.name" . }}
+  labels:
+    {{- include "sp.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "sp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sp.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "sp.name" . }}
+      containers:
+        - name: provisioner
+          image: "{{ required "image.repository required" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          env:
+            - name: AWS_REGION
+              value: {{ .Values.aws.region | quote }}
+            - name: RDS_SECRET_NAME
+              value: {{ .Values.config.rdsSecretName | quote }}
+            - name: S3_BUCKET
+              value: {{ .Values.config.s3Bucket | quote }}
+            - name: APP_ROLE_ARN
+              value: {{ .Values.config.appRoleArn | quote }}
+            - name: EMDASH_IMAGE
+              value: {{ .Values.config.emdashImage | quote }}
+            - name: HOST_SUFFIX
+              value: {{ .Values.config.hostSuffix | quote }}
+            - name: EMDASH_CERT_ARN
+              value: {{ .Values.config.emdashCertArn | quote }}
+            - name: CHART_DIR
+              value: "/app/charts/emdash"
+            - name: REGISTRY_DB_NAME
+              value: {{ .Values.config.registryDbName | quote }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

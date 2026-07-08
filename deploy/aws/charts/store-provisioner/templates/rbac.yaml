@@ -1,0 +1,43 @@
+# Provisioner needs to create per-store namespaces + all in-namespace resources
+# the emdash chart renders, plus run helm. Cluster-scoped for sandbox simplicity.
+apiVersion: rbac.authorization.k8s.io/v1
+# NOTE: cluster-scoped names are the fixed literal "store-provisioner" (single
+# instance per cluster assumed). A second release would collide on these.
+kind: ClusterRole
+metadata:
+  name: {{ include "sp.name" . }}
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "secrets", "services", "serviceaccounts", "configmaps", "persistentvolumeclaims", "pods"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # emdash chart renders an ExternalSecret by default; provisioner disables it
+  # per store (--set externalSecret.enabled=false), but grant it so RBAC matches
+  # the chart's full surface if that flag ever changes.
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "sp.name" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "sp.name" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "sp.name" . }}
+    namespace: {{ .Release.Namespace }}

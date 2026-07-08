@@ -21,10 +21,10 @@ serviceAccount:
 aws:
   region: eu-north-1
 
-# S3 media bucket — from `terraform output media_bucket`
+# S3 media. SHARED bucket across all stores — emdash's s3() adapter has no
+# key-prefix support, so there is NO per-store media isolation (demo-only).
 s3:
   bucket: ""
-  # endpoint defaults to the regional S3 endpoint; override only for custom S3
   endpoint: ""
 
 # AWS Secrets Manager secret synced in by External Secrets Operator.
@@ -46,6 +46,9 @@ ingress:
   className: alb
   scheme: internet-facing
   healthcheckPath: /health
+  host: ""                       # <slug>.emdash.myscalablesite.com (set per store)
+  group: emdash-stores           # shares ONE ALB across all stores + provisioner
+  certificateArn: ""             # ACM *.emdash.myscalablesite.com (terraform output)
 
 resources:
   requests:

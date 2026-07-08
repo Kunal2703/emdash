@@ -1,0 +1,16 @@
+/* store-provisioner/public/style.css */
+:root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+body { margin: 0; background: #0d1117; color: #e6edf3; }
+header { padding: 1.2rem 2rem; border-bottom: 1px solid #30363d; }
+header h1 { margin: 0; font-size: 1.2rem; } header p { margin: .2rem 0 0; color: #8b949e; font-size: .85rem; }
+main { display: grid; gap: 1.5rem; padding: 2rem; max-width: 900px; margin: 0 auto; }
+.card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 1.2rem 1.5rem; }
+h2 { margin-top: 0; font-size: 1rem; }
+form { display: flex; gap: .6rem; } input { flex: 1; padding: .55rem .7rem; border-radius: 6px; border: 1px solid #30363d; background: #0d1117; color: inherit; }
+button { padding: .55rem 1rem; border-radius: 6px; border: 0; background: #238636; color: #fff; cursor: pointer; }
+button.del { background: #b62324; padding: .3rem .6rem; }
+.bar { height: 8px; background: #30363d; border-radius: 4px; overflow: hidden; margin: 1rem 0 .5rem; }
+#bar-fill { height: 100%; width: 0; background: #238636; transition: width .3s; }
+#steps { list-style: none; padding: 0; font-family: ui-monospace, monospace; font-size: .82rem; color: #8b949e; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid #21262d; }
+a { color: #58a6ff; }

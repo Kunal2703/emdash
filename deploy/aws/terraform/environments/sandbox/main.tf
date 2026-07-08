@@ -80,6 +80,21 @@ module "irsa_app" {
   tags                 = local.tags
 }
 
+# Role assumed by EVERY provisioned store's SA (namespace emdash-<slug>, SA emdash).
+# StringLike wildcard trust so any emdash-* namespace's `emdash` SA can assume it.
+module "irsa_store_app" {
+  source                 = "../../modules/irsa"
+  role_name              = "${local.name}-store-app"
+  oidc_provider_arn      = module.eks.oidc_provider_arn
+  oidc_provider          = module.eks.oidc_provider
+  namespace              = "emdash-*"
+  service_account        = "emdash"
+  subject_condition_test = "StringLike"
+  attach_inline_policy   = true
+  policy_json            = data.aws_iam_policy_document.app_s3.json
+  tags                   = local.tags
+}
+
 data "aws_iam_policy_document" "eso" {
   statement {
     effect    = "Allow"
@@ -186,4 +201,36 @@ resource "aws_vpc_security_group_ingress_rule" "bastion_to_cluster_api" {
   from_port                    = 443
   to_port                      = 443
   description                  = "kubectl/helm from bastion to EKS API"
+}
+
+module "acm" {
+  source      = "../../modules/acm"
+  domain_name = "*.emdash.myscalablesite.com"
+  tags        = local.tags
+}
+
+# Provisioner IRSA: read the RDS master secret + the media bucket.
+data "aws_iam_policy_document" "provisioner" {
+  statement {
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+    resources = ["${module.database.master_secret_arn}*"]
+  }
+  statement {
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"]
+    resources = [module.storage.bucket_arn, "${module.storage.bucket_arn}/*"]
+  }
+}
+
+module "irsa_provisioner" {
+  source               = "../../modules/irsa"
+  role_name            = "${local.name}-provisioner"
+  oidc_provider_arn    = module.eks.oidc_provider_arn
+  oidc_provider        = module.eks.oidc_provider
+  namespace            = "store-provisioner"
+  service_account      = "store-provisioner"
+  attach_inline_policy = true
+  policy_json          = data.aws_iam_policy_document.provisioner.json
+  tags                 = local.tags
 }
