@@ -18,7 +18,7 @@ ingress:
   enabled: true
   className: alb
   group: emdash-stores
-  host: provisioner.emdash.myscalablesite.com
+  host: dash.emdash.myscalablesite.com
   certificateArn: ""
 service:
   port: 80
