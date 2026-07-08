@@ -1,0 +1,60 @@
+# emdash sandbox values. Wire the arn/bucket/image from Terraform outputs.
+
+nameOverride: ""
+replicaCount: 1
+
+image:
+  repository: ""            # <ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com/emdash
+  tag: sandbox
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  # IRSA role that grants S3 access — from `terraform output app_role_arn`
+  roleArn: ""
+
+aws:
+  region: eu-north-1
+
+# S3 media bucket — from `terraform output media_bucket`
+s3:
+  bucket: ""
+  # endpoint defaults to the regional S3 endpoint; override only for custom S3
+  endpoint: ""
+
+# AWS Secrets Manager secret synced in by External Secrets Operator.
+# Name from `terraform output secret_name`.
+externalSecret:
+  enabled: true
+  secretStoreRef: aws-secretsmanager      # ClusterSecretStore name (see platform)
+  remoteSecretName: ""                     # e.g. emdash-sandbox/app-xxxxx
+  refreshInterval: 1h
+
+service:
+  port: 80
+  targetPort: 4321
+
+# HTTP-only ALB for sandbox testing — reach the app at the ALB's DNS name.
+# No TLS / ACM / domain yet.
+ingress:
+  enabled: true
+  className: alb
+  scheme: internet-facing
+  healthcheckPath: /health
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1

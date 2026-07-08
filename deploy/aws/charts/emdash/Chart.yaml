@@ -1,0 +1,6 @@
+apiVersion: v2
+name: emdash
+description: emdash CMS on EKS — Deployment, Service, HTTP ALB Ingress, HPA, IRSA, External Secret
+type: application
+version: 0.1.0
+appVersion: "0.28.0"

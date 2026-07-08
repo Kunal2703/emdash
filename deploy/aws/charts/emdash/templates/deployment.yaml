@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "emdash.name" . }}
+  labels:
+    {{- include "emdash.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "emdash.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "emdash.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "emdash.name" . }}
+      containers:
+        - name: emdash
+          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "{{ .Values.service.targetPort }}"
+            - name: S3_BUCKET
+              value: {{ required "s3.bucket is required (terraform output media_bucket)" .Values.s3.bucket | quote }}
+            - name: S3_REGION
+              value: {{ .Values.aws.region | quote }}
+            - name: S3_ENDPOINT
+              value: {{ include "emdash.s3endpoint" . | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ include "emdash.name" . }}   # DATABASE_URL + EMDASH_ENCRYPTION_KEY
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

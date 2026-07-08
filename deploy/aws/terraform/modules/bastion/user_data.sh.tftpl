@@ -1,0 +1,39 @@
+#!/bin/bash
+set -eux
+exec > >(tee /var/log/bastion-init.log) 2>&1
+
+dnf update -y
+dnf install -y docker git jq unzip dnf-plugins-core
+
+# Docker
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# AWS CLI v2 (ensure present on AL2023)
+if ! command -v aws >/dev/null 2>&1; then
+  curl -sL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp
+  /tmp/aws/install --update
+fi
+
+# kubectl (track cluster minor 1.34)
+KVER=$(curl -sL https://dl.k8s.io/release/stable-1.34.txt)
+curl -sLo /usr/local/bin/kubectl "https://dl.k8s.io/release/$${KVER}/bin/linux/amd64/kubectl"
+chmod +x /usr/local/bin/kubectl
+
+# helm
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# terraform
+dnf config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+dnf install -y terraform
+
+# node 22 + pnpm
+curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
+dnf install -y nodejs
+npm install -g pnpm
+
+# convenience: kubeconfig for ec2-user (needs the EKS access entry, created by TF)
+sudo -u ec2-user aws eks update-kubeconfig --region ${region} --name ${cluster_name} || true
+
+echo "bastion ready" > /etc/motd

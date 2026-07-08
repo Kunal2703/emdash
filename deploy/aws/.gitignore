@@ -1,0 +1,30 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+.terraform.lock.hcl
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Real tfvars hold secrets — commit only *.example
+terraform.tfvars
+*.auto.tfvars
+
+# Node / app build
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+
+# Local
+.DS_Store
+*.log
+
+# plan files (may contain sensitive values)
+tfplan
+*.tfplan
