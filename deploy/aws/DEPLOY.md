@@ -123,3 +123,71 @@ cd terraform/environments/sandbox && terraform destroy   # sandbox only
 | HPA `cpu:<unknown>`, never scales | metrics-server missing | install metrics-server |
 | kubectl "must be logged in" | no EKS access entry | Terraform grants creator/bastion/kunal |
 | CF 522 / 502 on domain | zone SSL not Flexible for the host | per-host Configuration Rule → Flexible |
+
+---
+
+# Deployed multi-tenant topology — store provisioning (2026-07)
+
+The `store-provisioner` service turns "create a store" into a full isolated emdash
+instance (own namespace + Helm release + per-store Postgres DB/role on the shared
+RDS + host on the shared ALB). One EKS cluster, **one shared ALB**, one RDS, one S3.
+
+## Hostnames & TLS
+- **Stores + provisioner** live under the 2-level wildcard `*.emdash.myscalablesite.com`:
+  - Cloudflare `*.emdash` = **CNAME → the shared ALB, DNS-only (grey)**.
+  - The **ALB terminates TLS** with an **ACM wildcard cert** `*.emdash.myscalablesite.com`
+    (same shape as the GCP `*.sandbox` gateway — LB-terminated, Cloudflare is pure DNS).
+  - Provisioner UI: `https://dash.emdash.myscalablesite.com/`  ·  each store: `https://<slug>.emdash.myscalablesite.com/`
+- **The apex app** `emdash.myscalablesite.com` is NOT under `*.emdash`, so the wildcard
+  ACM cert can't cover it, and the zone **CAA** allows Amazon only for wildcards
+  (`issuewild`), not specific hosts (`issue`). So the apex uses **Cloudflare TLS**:
+  `emdash` = **Proxied (orange), SSL mode Full** (Cloudflare's Google/LE cert is CAA-allowed).
+  Its ingress joins the same ALB group.
+
+## Single shared ALB (ingress group `emdash-stores`)
+Every ingress sets `alb.ingress.kubernetes.io/group.name: emdash-stores` → one ALB for
+app + provisioner + all stores. The HTTPS:443 listener carries the ACM cert (contributed
+by any ingress with `ingress.certificateArn`). Each ingress uses an explicit `host`, so
+routing is host-based (`charts/emdash` also has `ingress.groupOrder` for a catch-all case).
+
+## Deploy (from deploy/aws; TF = `terraform -chdir=terraform/environments/sandbox`, ECR=<acct>.dkr.ecr.eu-north-1.amazonaws.com)
+1. `$TF apply` — creates the ACM wildcard cert (DNS-validated: add the emitted CNAME in
+   Cloudflare), the `emdash-sandbox-provisioner` + `emdash-sandbox-store-app` IRSA roles,
+   and the `emdash-sandbox-db-master` secret. Outputs: `acm_certificate_arn`,
+   `provisioner_role_arn`, `store_app_role_arn`, `db_master_secret_name`, `media_bucket`.
+2. Build the provisioner image (bastion): `ACCOUNT_ID=… REGION=eu-north-1 TAG=v3 ./store-provisioner/build.sh`
+3. Deploy the provisioner (host defaults to `dash.emdash.myscalablesite.com`):
+   ```
+   helm upgrade --install store-provisioner charts/store-provisioner -n store-provisioner --create-namespace \
+     --set image.repository=$ECR/emdash-provisioner --set image.tag=v3 \
+     --set serviceAccount.roleArn=$($TF output -raw provisioner_role_arn) \
+     --set config.rdsSecretName=$($TF output -raw db_master_secret_name) \
+     --set config.s3Bucket=$($TF output -raw media_bucket) \
+     --set config.appRoleArn=$($TF output -raw store_app_role_arn) \
+     --set config.emdashImage=$ECR/emdash:v3 --set config.registryDbName=provisioner \
+     --set ingress.certificateArn=$($TF output -raw acm_certificate_arn) \
+     --set config.emdashCertArn=$($TF output -raw acm_certificate_arn)
+   ```
+   The provisioner self-creates the `provisioner` registry DB on the shared RDS at startup
+   (via the master secret) — no manual `CREATE DATABASE` needed.
+4. Deploy the apex app onto the SAME ALB group (then set Cloudflare `emdash`=Proxied+Full):
+   ```
+   helm upgrade --install emdash charts/emdash -n emdash \
+     --set image.repository=$ECR/emdash --set image.tag=v3 --set siteUrl=https://emdash.myscalablesite.com \
+     --set serviceAccount.roleArn=$($TF output -raw app_role_arn) --set s3.bucket=$($TF output -raw media_bucket) \
+     --set externalSecret.remoteSecretName=$($TF output -raw secret_name) \
+     --set ingress.host=emdash.myscalablesite.com --set ingress.group=emdash-stores \
+     --set ingress.certificateArn=$($TF output -raw acm_certificate_arn)
+   ```
+
+## Store lifecycle
+Create/list/delete via the UI at `dash.emdash…` or its API (`POST/GET/DELETE /api/stores`).
+Teardown drops the store's Helm release, Postgres DB **and its owning role** (via
+`GRANT <role> TO CURRENT_USER` first, since the RDS master isn't a superuser), S3 prefix,
+namespace, and registry row. `helm uninstall --ignore-not-found` keeps retries idempotent.
+
+## ⚠️ Terraform state (reconcile before running terraform from THIS repo)
+The 7 resources above were first applied from a separate working copy whose **local**
+state is authoritative for them. Before `terraform apply` here, adopt that state (or
+`terraform import` the 7) and ideally wire the **S3 remote backend** (`backend.tf`) so
+state can't diverge again.

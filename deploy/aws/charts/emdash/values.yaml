@@ -39,16 +39,19 @@ service:
   port: 80
   targetPort: 4321
 
-# HTTP-only ALB for sandbox testing — reach the app at the ALB's DNS name.
-# No TLS / ACM / domain yet.
+# Shared internet-facing ALB via ingress group `emdash-stores`. When
+# certificateArn is set, an HTTPS:443 listener with that ACM cert is added and
+# HTTP is redirected to HTTPS; otherwise HTTP-only. Reach a store/app at its host.
 ingress:
   enabled: true
   className: alb
   scheme: internet-facing
   healthcheckPath: /health
-  host: ""                       # <slug>.emdash.myscalablesite.com (set per store)
-  group: emdash-stores           # shares ONE ALB across all stores + provisioner
-  certificateArn: ""             # ACM *.emdash.myscalablesite.com (terraform output)
+  host: ""                       # <slug>.emdash.myscalablesite.com (set per store/app)
+  group: emdash-stores           # shares ONE ALB across all stores + provisioner + app
+  groupOrder: ""                 # optional ALB rule order (lower=first). Only needed for
+                                 # a catch-all/no-host ingress; leave empty for host-specific.
+  certificateArn: ""             # ACM *.emdash.myscalablesite.com (terraform output acm_certificate_arn)
 
 resources:
   requests:
