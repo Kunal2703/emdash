@@ -18,11 +18,14 @@ test('createStoreDb creates role then database', async () => {
   assert.match(a.q.join('\n'), /create database emdash_demo owner emdash_demo/i);
 });
 
-test('dropStoreDb force-drops database before dropping role', async () => {
+test('dropStoreDb grants owner role, then force-drops db, then drops role', async () => {
   const a = fakeAdmin();
   await dropStoreDb(a, { db: 'emdash_demo', role: 'emdash_demo' });
+  const grantIdx = a.q.findIndex((s) => /grant %i to current_user/i.test(s) && /pg_roles/i.test(s));
   const dbIdx = a.q.findIndex((s) => /drop database if exists emdash_demo with \(force\)/i.test(s));
   const roleIdx = a.q.findIndex((s) => /drop role if exists emdash_demo/i.test(s));
-  assert.ok(dbIdx >= 0 && roleIdx >= 0, 'both statements present');
+  assert.ok(grantIdx >= 0, 'grants owner role to current_user (RDS ownership)');
+  assert.ok(grantIdx < dbIdx, 'grant before drop database');
+  assert.ok(dbIdx >= 0 && roleIdx >= 0, 'drop db + role present');
   assert.ok(dbIdx < roleIdx, 'database dropped before role');
 });

@@ -9,7 +9,9 @@ async function helmInstallStore({ release, namespace, chartDir, values }, exec =
 }
 
 async function helmUninstall({ release, namespace }, exec = defaultExec) {
-  await exec('helm', ['uninstall', release, '-n', namespace, '--wait']);
+  // --ignore-not-found: uninstalling an already-gone release must succeed (exit 0),
+  // so a retried/partial teardown doesn't get stuck failing on this step.
+  await exec('helm', ['uninstall', release, '-n', namespace, '--ignore-not-found', '--wait']);
 }
 
 async function helmListStores(exec = defaultExec) {

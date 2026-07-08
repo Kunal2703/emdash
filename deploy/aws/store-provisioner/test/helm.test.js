@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { helmInstallStore, helmListStores } = require('../src/helm');
+const { helmInstallStore, helmUninstall, helmListStores } = require('../src/helm');
 
 test('helmInstallStore builds an upgrade --install with --set flags', async () => {
   let seen;
@@ -32,4 +32,12 @@ test('helmInstallStore comma-escapes --set values', async () => {
   const exec = async (_cmd, args) => { seen = args; return { stdout: '' }; };
   await helmInstallStore({ release: 'r', namespace: 'n', chartDir: '/c', values: { x: 'a,b,c' } }, exec);
   assert.ok(seen.join(' ').includes('--set x=a\\,b\\,c'), seen.join(' '));
+});
+
+test('helmUninstall passes --ignore-not-found (retry-safe on missing release)', async () => {
+  let seen;
+  const exec = async (_cmd, args) => { seen = args; return { stdout: '' }; };
+  await helmUninstall({ release: 'emdash-demo', namespace: 'emdash-demo' }, exec);
+  assert.ok(seen.includes('uninstall'), seen.join(' '));
+  assert.ok(seen.includes('--ignore-not-found'), seen.join(' '));
 });
