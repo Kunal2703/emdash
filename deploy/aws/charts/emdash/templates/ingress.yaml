@@ -1,0 +1,29 @@
+{{- if .Values.ingress.enabled }}
+# HTTP-only, internet-facing ALB provisioned by the AWS Load Balancer Controller.
+# Reach the app at the ALB's DNS name (kubectl get ingress -n emdash).
+# No TLS / ACM / domain in the sandbox — add HTTPS later.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "emdash.name" . }}
+  labels:
+    {{- include "emdash.labels" . | nindent 4 }}
+  annotations:
+    alb.ingress.kubernetes.io/scheme: {{ .Values.ingress.scheme }}
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: {{ .Values.ingress.healthcheckPath }}
+    alb.ingress.kubernetes.io/healthcheck-port: traffic-port
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "emdash.name" . }}
+                port:
+                  number: {{ .Values.service.port }}
+{{- end }}

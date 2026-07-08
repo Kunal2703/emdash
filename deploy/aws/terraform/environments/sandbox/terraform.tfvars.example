@@ -1,0 +1,10 @@
+# Sandbox — copy to terraform.tfvars and fill in the one required value.
+# domain_name / acm_certificate_arn are intentionally omitted: we reach the app
+# via the ALB's own DNS over HTTP for testing. Wire them later for HTTPS.
+
+emdash_encryption_key = "<output of: npx emdash secrets generate>"
+
+# Defaults are already sandbox-sized (t3.medium, single-AZ RDS, 2 AZs, public
+# API endpoint, CORS '*'). Override here only if needed, e.g.:
+# cluster_name = "emdash-sandbox"
+# region       = "eu-north-1"

@@ -1,0 +1,14 @@
+# helm install cluster-autoscaler autoscaler/cluster-autoscaler
+#   -n kube-system -f this
+autoDiscovery:
+  clusterName: emdash-sandbox
+awsRegion: eu-north-1
+rbac:
+  serviceAccount:
+    create: true
+    name: cluster-autoscaler
+    annotations:
+      eks.amazonaws.com/role-arn: "<terraform output cluster_autoscaler_role_arn>"
+extraArgs:
+  balance-similar-node-groups: true
+  skip-nodes-with-system-pods: false

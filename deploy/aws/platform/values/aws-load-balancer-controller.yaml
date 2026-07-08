@@ -1,0 +1,11 @@
+# helm install aws-load-balancer-controller eks/aws-load-balancer-controller
+#   -n kube-system -f this
+# Replace the placeholders with terraform outputs.
+clusterName: emdash-sandbox
+region: eu-north-1
+vpcId: "<terraform output vpc_id — from the network module>"
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: "<terraform output lb_controller_role_arn>"
