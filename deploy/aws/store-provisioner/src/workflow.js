@@ -40,8 +40,10 @@ async function provisionStore({ name, slug: providedSlug, taskId }, deps) {
         'serviceAccount.roleArn': config.appRoleArn,
         's3.bucket': config.s3Bucket,
         'siteUrl': url,
-        'ingress.host': `${slug}.${config.hostSuffix}`,
-        'ingress.certificateArn': config.certificateArn,
+        // Stores no longer own an ALB ingress — the shared edge-cache tier
+        // (ns edge) fronts every store via its wildcard *.<hostSuffix> ingress
+        // and routes by Host. The store is reachable at `url` through edge.
+        'ingress.enabled': 'false',
         'externalSecret.enabled': 'false',
       },
     });
