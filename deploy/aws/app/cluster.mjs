@@ -1,20 +1,19 @@
 // Standard B — multiple Node workers per pod (cluster mode).
 //
-// Node is single-threaded, so one worker saturates exactly one core. We fork
+// Node is single-threaded, so one worker saturates one core. We fork
 // WEB_CONCURRENCY workers, each running the Astro standalone server; they all
 // listen on the same PORT and the primary hands each new connection to a worker
-// (round-robin). Set WEB_CONCURRENCY = the pod's whole-core CPU limit.
+// (round-robin). A crashed worker is respawned.
 //
-// WEB_CONCURRENCY unset or 1 → single-process mode (no fork), identical to the
-// old `node ./dist/server/entry.mjs` path.
+// WEB_CONCURRENCY is AUTHORITATIVE — the operator sets the desired worker count.
+// We deliberately do NOT clamp it to os.availableParallelism(): on Node 22 that
+// reflects the pod's cgroup CPU quota, so a pod with a sub-core CPU *limit* would
+// be clamped to a single worker even when we want several workers to share the
+// node's cores (the testing-phase config). WEB_CONCURRENCY unset or 1 → single
+// process (no fork), identical to running the server entry directly.
 import cluster from "node:cluster";
-import os from "node:os";
 
-const requested = Number(process.env.WEB_CONCURRENCY) || 1;
-// Never fork more workers than cores the container may actually use — Node 22's
-// availableParallelism() honours the cgroup CPU quota on Linux, so this caps us
-// at the pod's CPU limit even on a large node.
-const workers = Math.max(1, Math.min(requested, os.availableParallelism()));
+const workers = Math.max(1, Number(process.env.WEB_CONCURRENCY) || 1);
 
 if (cluster.isPrimary && workers > 1) {
   console.log(`[cluster] primary ${process.pid} forking ${workers} workers`);
