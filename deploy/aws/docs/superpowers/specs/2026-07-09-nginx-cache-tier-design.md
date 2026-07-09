@@ -1,7 +1,9 @@
 # nginx cache tier for the emdash app — design
 
 **Date:** 2026-07-09
-**Status:** approved, pending implementation plan
+**Status:** SUPERSEDED by the shared edge tier
+(`2026-07-09-shared-edge-cache-design.md`). The per-namespace `nginx-cache` chart
+was removed; this doc is kept as history of the first iteration.
 **Scope:** AWS/EKS sandbox (eu-north-1), emdash app (`emdash` release, ns `emdash`)
 
 ## Problem
