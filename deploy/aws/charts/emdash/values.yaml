@@ -53,6 +53,17 @@ ingress:
                                  # a catch-all/no-host ingress; leave empty for host-specific.
   certificateArn: ""             # ACM *.emdash.myscalablesite.com (terraform output acm_certificate_arn)
 
+# Cluster mode: run `process.webConcurrency` Node workers per pod. TESTING PHASE —
+# we only raise the worker count; pod resources stay at the small values below.
+# Nodes are t3.medium (2 vCPU / 4Gi), so 2 workers map to the node's 2 vCPUs. The
+# 1000m CPU *limit* means the two workers share ~1 core of quota under sustained
+# load — acceptable for testing. nodeMaxOldSpaceSize is the per-worker V8 heap cap
+# (MB): memory limit 1Gi / 2 workers ≈ 512Mi each → ~75% = 384MB.
+process:
+  webConcurrency: 2
+  nodeMaxOldSpaceSize: 384
+
+# Testing-phase resources — unchanged from the original single-process setup.
 resources:
   requests:
     cpu: 250m
