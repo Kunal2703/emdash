@@ -1,0 +1,6 @@
+apiVersion: v2
+name: edge-cache
+description: Shared nginx edge cache tier fronting the emdash app and all stores
+type: application
+version: 0.1.0
+appVersion: "1.27"

@@ -1,0 +1,61 @@
+# Shared nginx edge cache tier. One Deployment in the `edge` namespace fronts the
+# emdash app and every store, routing per-Host to the right Service in its own
+# namespace via the cluster DNS resolver (no reload when stores come/go).
+# Design: deploy/aws/docs/superpowers/specs/2026-07-09-shared-edge-cache-design.md
+nameOverride: ""
+replicaCount: 2
+
+image:
+  repository: nginx
+  tag: "1.27-alpine"
+  pullPolicy: IfNotPresent
+
+# Cluster DNS (kube-dns) ClusterIP — used by nginx `resolver` for dynamic upstreams.
+clusterDnsIp: "172.20.0.10"
+
+# Routing. The app apex maps to appNamespace; a store host <slug>.<baseDomain>
+# maps to namespace "<storeNsPrefix><slug>", Service <upstreamService>:<upstreamPort>.
+routing:
+  baseDomain: "emdash.myscalablesite.com"   # apex = the app
+  baseDomainRegex: 'emdash\.myscalablesite\.com'   # escaped, for server_name regex
+  appNamespace: "emdash"
+  storeNsPrefix: "emdash-"
+  upstreamService: "emdash"
+  upstreamPort: 80
+
+cache:
+  keysZone: "edge:100m"
+  maxSize: "2g"
+  inactive: "10m"
+  htmlTtl: "60s"
+  assetTtl: "30d"
+  volumeSizeLimit: "2Gi"
+
+service:
+  port: 80
+  targetPort: 8080
+
+# Public ingress on the shared ALB. Owns the wildcard (all stores) + apex (app).
+# group.order lower than app/store ingresses (100) so edge intercepts every host.
+ingress:
+  enabled: true
+  className: alb
+  scheme: internet-facing
+  group: emdash-stores
+  groupOrder: "90"
+  wildcardHost: "*.emdash.myscalablesite.com"
+  apexHost: "emdash.myscalablesite.com"
+  healthcheckPath: /healthz
+  certificateArn: ""        # ACM *.emdash.myscalablesite.com ARN
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 384Mi
+
+pdb:
+  enabled: true
+  minAvailable: 1
