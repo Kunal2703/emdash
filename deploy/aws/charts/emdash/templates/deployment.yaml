@@ -29,6 +29,10 @@ spec:
               value: "0.0.0.0"
             - name: PORT
               value: "{{ .Values.service.targetPort }}"
+            - name: WEB_CONCURRENCY          # cluster.mjs forks this many workers
+              value: "{{ .Values.process.webConcurrency }}"
+            - name: NODE_OPTIONS             # per-worker V8 heap cap
+              value: "--max-old-space-size={{ .Values.process.nodeMaxOldSpaceSize }}"
             - name: S3_BUCKET
               value: {{ required "s3.bucket is required (terraform output media_bucket)" .Values.s3.bucket | quote }}
             - name: S3_REGION

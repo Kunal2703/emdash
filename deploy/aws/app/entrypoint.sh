@@ -13,4 +13,5 @@ if [ -n "$DATABASE_URL" ]; then
   [ -n "$MODE" ] && export PGSSLMODE="$MODE"
   echo "[entrypoint] PGHOST=$PGHOST PGPORT=$PGPORT PGDATABASE=$PGDATABASE PGSSLMODE=$PGSSLMODE"
 fi
-exec node ./dist/server/entry.mjs
+# cluster.mjs forks WEB_CONCURRENCY workers (default 1 = single process).
+exec node ./cluster.mjs
