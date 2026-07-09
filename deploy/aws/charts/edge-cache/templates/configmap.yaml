@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "edge-cache.name" . }}
+  labels:
+    {{- include "edge-cache.labels" . | nindent 4 }}
+data:
+  nginx.conf: |
+    worker_processes auto;
+    error_log /var/log/nginx/error.log warn;
+    pid /var/run/nginx.pid;
+    events { worker_connections 2048; }
+
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      access_log off;
+      sendfile on;
+      keepalive_timeout 65;
+      server_tokens off;
+
+      gzip on;
+      gzip_proxied any;
+      gzip_types text/plain text/css application/javascript application/json
+                 image/svg+xml application/rss+xml application/xml;
+
+      # Cluster DNS — enables per-request resolution of dynamic store upstreams.
+      resolver {{ .Values.clusterDnsIp }} valid=30s;
+      resolver_timeout 5s;
+
+      proxy_cache_path /var/cache/nginx levels=1:2 keys_zone={{ .Values.cache.keysZone }}
+                       max_size={{ .Values.cache.maxSize }} inactive={{ .Values.cache.inactive }} use_temp_path=off;
+      proxy_cache_key $scheme$host$request_uri;
+
+      # Bypass cache when a session/auth cookie is present.
+      map $http_cookie $has_auth_cookie {
+        default 0;
+        ~*(session|token|connect\.sid|emdash_) 1;
+      }
+
+      # ALB health checks (Host = target IP → no server_name match → default).
+      server {
+        listen {{ .Values.service.targetPort }} default_server;
+        location = /healthz { return 200 "ok\n"; add_header Content-Type text/plain; }
+        location / { return 444; }
+      }
+
+      # The app (apex).
+      server {
+        listen {{ .Values.service.targetPort }};
+        server_name {{ .Values.routing.baseDomain }};
+        set $upstream_host {{ .Values.routing.upstreamService }}.{{ .Values.routing.appNamespace }}.svc.cluster.local;
+        include /etc/nginx/edge-locations.conf;
+      }
+
+      # Stores: <slug>.<baseDomain> -> emdash.<storeNsPrefix><slug>.svc
+      server {
+        listen {{ .Values.service.targetPort }};
+        server_name ~^(?<slug>[^.]+)\.{{ .Values.routing.baseDomainRegex }}$;
+        set $upstream_host {{ .Values.routing.upstreamService }}.{{ .Values.routing.storeNsPrefix }}$slug.svc.cluster.local;
+        include /etc/nginx/edge-locations.conf;
+      }
+    }
+
+  edge-locations.conf: |
+    # Shared per-host location rules. Proxies to $upstream_host (set per server).
+    location = /healthz { return 200 "ok\n"; add_header Content-Type text/plain; }
+
+    # Immutable fingerprinted assets — long TTL.
+    location /_astro/ {
+      proxy_pass http://$upstream_host:{{ .Values.routing.upstreamPort }};
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host $host;
+      proxy_cache edge;
+      proxy_cache_valid 200 {{ .Values.cache.assetTtl }};
+      proxy_cache_lock on;
+      add_header Cache-Control "public, max-age=2592000, immutable";
+      add_header X-Cache-Status $upstream_cache_status;
+    }
+
+    # Control-plane paths are never cached.
+    location ~ ^/(admin|api)(/|$) {
+      proxy_pass http://$upstream_host:{{ .Values.routing.upstreamPort }};
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto https;
+    }
+
+    # Public HTML — short TTL, bypass on auth cookie / non-GET.
+    location / {
+      proxy_pass http://$upstream_host:{{ .Values.routing.upstreamPort }};
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto https;
+
+      proxy_cache edge;
+      proxy_cache_methods GET HEAD;
+      proxy_cache_valid 200 301 302 {{ .Values.cache.htmlTtl }};
+      proxy_no_cache     $has_auth_cookie;
+      proxy_cache_bypass $has_auth_cookie;
+
+      proxy_cache_lock on;
+      proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+      proxy_cache_background_update on;
+
+      add_header X-Cache-Status $upstream_cache_status;
+    }
