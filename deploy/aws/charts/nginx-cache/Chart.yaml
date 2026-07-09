@@ -1,6 +1,0 @@
-apiVersion: v2
-name: nginx-cache
-description: nginx reverse-proxy cache tier in front of the emdash app
-type: application
-version: 0.1.0
-appVersion: "1.27"
