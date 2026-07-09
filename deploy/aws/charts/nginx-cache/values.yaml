@@ -1,0 +1,53 @@
+# nginx cache tier for the emdash app. Sits between the ALB and the app; caches
+# public HTML + static assets, bypasses on auth cookie. See the design spec at
+# deploy/aws/docs/superpowers/specs/2026-07-09-nginx-cache-tier-design.md
+nameOverride: ""
+replicaCount: 2
+
+image:
+  repository: nginx
+  tag: "1.27-alpine"
+  pullPolicy: IfNotPresent
+
+# In-cluster emdash app Service that nginx proxies cache-misses to.
+upstream:
+  host: emdash.emdash.svc.cluster.local
+  port: 80
+
+# Cache tuning. htmlTtl applies to public pages; assetTtl to /_astro/* fingerprinted assets.
+cache:
+  keysZone: "emdash:50m"   # in-memory key index
+  maxSize: "1g"            # on-disk cache cap (emptyDir)
+  inactive: "10m"          # evict entries unused this long
+  htmlTtl: "60s"
+  assetTtl: "30d"
+  volumeSizeLimit: "1Gi"   # emptyDir sizeLimit
+
+service:
+  port: 80
+  targetPort: 8080
+
+# Public ingress on the shared ALB. This chart OWNS emdash.myscalablesite.com;
+# the emdash app chart must run with ingress.enabled=false at the same time
+# (only one Ingress can own the host in the ALB group).
+ingress:
+  enabled: true
+  className: alb
+  scheme: internet-facing
+  group: emdash-stores
+  groupOrder: "100"
+  host: emdash.myscalablesite.com
+  healthcheckPath: /healthz
+  certificateArn: ""        # ACM *.emdash.myscalablesite.com ARN
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+pdb:
+  enabled: true
+  minAvailable: 1
