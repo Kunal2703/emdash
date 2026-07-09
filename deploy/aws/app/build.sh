@@ -23,6 +23,7 @@ mkdir -p src/pages && cp "$HERE/src/pages/health.ts" ./src/pages/health.ts
 cp "$HERE/Dockerfile" ./Dockerfile
 cp "$HERE/.dockerignore" ./.dockerignore
 cp "$HERE/entrypoint.sh" ./entrypoint.sh
+cp "$HERE/cluster.mjs" ./cluster.mjs
 cp "$HERE/pnpm-workspace.yaml" ./pnpm-workspace.yaml
 
 # Add the Postgres + S3 runtime deps (installed inside the image build).
